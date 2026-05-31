@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    
+    <title>telugurulz</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Custom Styles -->
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .main-content { padding-bottom: 90px; }
+        .page { display: none; }
+        .page.active { display: block; }
+        .category-grid-item { background-color: #1e293b; border: 1px solid #334155; }
+        
+        /* Update Popup */
+        #update-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); justify-content: center; align-items: center; z-index: 9999; }
+        .popup-box { background: #fff; width: 90%; max-width: 400px; border-radius: 12px; padding: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); text-align: center; animation: popIn 0.3s ease-out; }
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .btn-group { display: flex; gap: 10px; margin-top: 15px;}
+        .btn-popup { flex: 1; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-cancel { background: #fee2e2; color: #b91c1c; }
+        .btn-update { background: #3b82f6; color: white; }
+
+        /* Banner Fade Animation */
+        @keyframes fadeIn { from { opacity: 0.3; } to { opacity: 1; } }
+        .animate-fade-in { animation: fadeIn 0.8s ease-in-out; }
+    </style>
+</head>
+<body class="bg-slate-900 text-white font-sans">
+
+    <!-- UPDATE POPUP -->
+    <div id="update-overlay">
+        <div class="popup-box" id="update-card">
+            <div style="font-size: 40px; margin-bottom: 10px;">🚀</div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-1">Update Available</h2>
+            <div id="version-text" class="text-blue-600 font-bold bg-blue-100 inline-block px-3 py-1 rounded-full mb-3 text-sm"></div>
+            <div id="update-details-text" class="text-gray-600 text-sm mb-4 bg-gray-50 p-3 rounded-lg border text-left h-24 overflow-y-auto"></div>
+            <div class="btn-group">
+                <button class="btn-popup btn-cancel" id="btn-cancel">Skip</button>
+                <button class="btn-popup btn-update" id="btn-update">Update Now</button>
+            </div>
+        </div>
+    </div>
+
+  <!-- IN-APP VIDEO PLAYER -->
+    <div id="video-player-overlay" class="fixed inset-0 bg-black z-[9999] hidden flex-col">
+        <div class="w-full bg-slate-900 p-3 flex items-center justify-between border-b border-slate-700 shadow-lg">
+            <button onclick="closeVideoPlayer()" class="text-white bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg font-bold flex items-center gap-2 transition text-sm shadow-md">
+                <i class="fas fa-arrow-left"></i> Back
+            </button>
+            <span class="text-gray-400 text-xs font-semibold px-2 truncate hidden sm:block">telugurulz Player</span>
+            <button id="external-video-btn" class="text-white bg-blue-600 hover:bg-blue-500 px-3 py-2 rounded-lg font-bold flex items-center gap-2 transition text-sm shadow-md">
+                External <i class="fas fa-external-link-alt"></i>
+            </button>
+        </div>
+        <div class="w-full flex-grow relative bg-black">
+            <iframe id="video-iframe" class="absolute inset-0 w-full h-full border-0" allowfullscreen></iframe>
+        </div>
+    </div>
+
+    <!-- APP LOADER -->
+    <div id="app-loader" class="fixed inset-0 bg-slate-900 flex flex-col justify-center items-center z-50">
+        <i class="fas fa-spinner fa-spin text-blue-500 text-4xl"></i>
+        <p class="mt-4 text-lg" id="loader-text">Checking app update...</p>
+    </div>
+
+    <div id="app-container" class="max-w-4xl mx-auto hidden">
+        <main class="main-content">
+            <!-- Home -->
+            <div id="home-page" class="page active p-4">
+                <header class="flex justify-between items-center mb-6">
+                    <h1 class="text-3xl font-bold text-white">telugu<span class="text-blue-500">rulz</span></h1>
+                    <i class="fas fa-bell text-xl text-gray-400"></i>
+                </header>
+                <div id="banner-carousel" class="relative w-full h-48 md:h-64 rounded-xl overflow-hidden mb-8 shadow-lg bg-slate-800 flex justify-center items-center">
+                    <i class="fas fa-image text-4xl text-gray-600"></i>
+                </div>
+                <div id="movie-carousels-container"></div>
+            </div>
+
+            <!-- Search -->
+            <div id="search-page" class="page p-4">
+                <h2 class="text-2xl font-bold mb-4">Search Movies</h2>
+                <div class="relative">
+                    <input type="text" id="search-input" class="w-full bg-slate-800 text-white rounded-lg p-3 pl-10 focus:outline-none focus:ring-2 focus:ring-blue-600" placeholder="Search movies, series...">
+                    <i class="fas fa-search absolute left-3 top-3.5 text-gray-400"></i>
+                </div>
+                <div id="search-results" class="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-6"></div>
+            </div>
+
+            <!-- Categories -->
+            <div id="categories-page" class="page p-4">
+                <h2 class="text-2xl font-bold mb-4">Categories</h2>
+                <div id="categories-grid" class="grid grid-cols-2 md:grid-cols-3 gap-4"></div>
+            </div>
+            
+            <!-- Category Movies -->
+            <div id="category-movies-page" class="page p-4">
+                <header class="flex items-center mb-4">
+                    <button onclick="showPage('categories-page')" class="mr-4 text-xl"><i class="fas fa-arrow-left"></i></button>
+                    <h2 id="category-title" class="text-2xl font-bold">Movies</h2>
+                </header>
+                <div id="category-movies-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-6"></div>
+            </div>
+
+            <!-- PROFILE PAGE -->
+            <div id="profile-page" class="page p-4">
+                <h2 class="text-2xl font-bold mb-6">Profile</h2>
+                
+                <!-- Logged In View -->
+                <div id="logged-in-view" class="hidden text-center mt-10">
+                    <i class="fas fa-user-circle text-6xl text-blue-500 mb-4"></i>
+                    <p class="text-xl mb-2 text-white font-bold">Welcome back!</p>
+                    <p id="user-email" class="text-gray-400 mb-8"></p>
+                    <button id="logout-btn" class="w-full bg-red-600 hover:bg-red-700 text-white rounded-xl p-4 font-bold shadow-lg transition">Logout</button>
+                </div>
+
+                <!-- Forms View -->
+                <div id="auth-forms-view" class="mt-4">
+                    <div id="login-container">
+                        <form id="login-form" class="bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-700">
+                            <h3 class="text-xl font-bold mb-4">Login</h3>
+                            <input type="email" id="login-email" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 mb-4 focus:outline-none focus:border-blue-500 text-white" placeholder="Email Address" required>
+                            <input type="password" id="login-password" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 mb-6 focus:outline-none focus:border-blue-500 text-white" placeholder="Password" required>
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-lg p-3 font-bold transition">Login</button>
+                        </form>
+                        <p class="text-center text-sm text-gray-400 mt-6">
+                            Don't have an account? <button type="button" id="show-signup-btn" class="font-bold text-blue-500 hover:underline">Sign Up</button>
+                        </p>
+                    </div>
+
+                    <div id="signup-container" class="hidden">
+                        <form id="signup-form" class="bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-700">
+                            <h3 class="text-xl font-bold mb-4">Sign Up</h3>
+                            <input type="email" id="signup-email" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 mb-4 focus:outline-none focus:border-blue-500 text-white" placeholder="Email Address" required>
+                            <input type="password" id="signup-password" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 mb-6 focus:outline-none focus:border-blue-500 text-white" placeholder="Password (min 6 characters)" required>
+                            <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white rounded-lg p-3 font-bold transition">Create Account</button>
+                        </form>
+                        <p class="text-center text-sm text-gray-400 mt-6">
+                            Already have an account? <button type="button" id="show-login-btn" class="font-bold text-blue-500 hover:underline">Login</button>
+                        </p>
+                    </div>
+                </div>
+                
+                <div id="auth-error" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mt-6 text-center text-sm font-semibold"></div>
+            </div>
+
+            <!-- Movie Details -->
+            <div id="movie-details-page" class="page">
+                <div id="movie-details-content" class="relative pb-10"></div>
+            </div>
+        </main>
+
+        <!-- Bottom Nav -->
+        <nav class="fixed bottom-0 left-0 right-0 max-w-4xl mx-auto h-20 bg-slate-800/95 backdrop-blur-md border-t border-slate-700 z-40">
+            <div class="flex justify-around items-center h-full">
+                <button data-page="home-page" class="nav-btn text-blue-500 flex flex-col items-center"><i class="fas fa-home text-2xl"></i><span class="text-xs mt-1">Home</span></button>
+                <button data-page="search-page" class="nav-btn text-gray-400 flex flex-col items-center"><i class="fas fa-search text-2xl"></i><span class="text-xs mt-1">Search</span></button>
+                <button data-page="categories-page" class="nav-btn text-gray-400 flex flex-col items-center"><i class="fas fa-th-large text-2xl"></i><span class="text-xs mt-1">Categories</span></button>
+                <button data-page="profile-page" class="nav-btn text-gray-400 flex flex-col items-center"><i class="fas fa-user text-2xl"></i><span class="text-xs mt-1">Profile</span></button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+
+    <script>
+        // FIREBASE SETUP
+        const firebaseConfig = {
+          apiKey: "AIzaSyDqDUFncdXLoZOBvzpIEH6REHMwp6OelQ4",
+          authDomain: "movieapp-92165.firebaseapp.com",
+          databaseURL: "https://movieapp-92165-default-rtdb.firebaseio.com",
+          projectId: "movieapp-92165",
+          storageBucket: "movieapp-92165.firebasestorage.app",
+          messagingSenderId: "308998652921",
+          appId: "1:308998652921:web:e27d414254503b7558f328"
+        }; 
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+        const firestore = firebase.firestore();
+
+        // APP VARIABLES
+        const currentAppVersion = "1.2"; 
+        let downloadLink = "";
+        let allMovies = {};
+        let allCategories = {};
+        let lastActivePageId = 'home-page';
+        let bannerInterval; 
+        const placeholderImg = "https://placehold.co/400x600/1e293b/FFFFFF?text=No+Image";
+
+        // === SMART DATA EXTRACTORS ===
+        function findImage(obj) {
+            if (!obj) return placeholderImg;
+            for (let key in obj) {
+                let k = key.toLowerCase();
+                if ((k.includes('poster') || k.includes('image') || k.includes('img') || k.includes('thumb') || k.includes('pic') || k.includes('banner')) && typeof obj[key] === 'string' && obj[key].length > 5) return obj[key];
+            }
+            for (let key in obj) {
+                let val = String(obj[key]).toLowerCase();
+                if (val.startsWith('http') && (val.includes('.jpg') || val.includes('.png') || val.includes('.jpeg') || val.includes('.webp') || val.includes('firebasestorage'))) return obj[key];
+            }
+            return placeholderImg;
+        }
+
+        function findVideo(obj) {
+            if (!obj) return null;
+            for (let key in obj) {
+                let k = key.toLowerCase();
+                if (!k.includes('poster') && !k.includes('image') && !k.includes('img')) {
+                    if ((k.includes('video') || k.includes('link') || k.includes('url') || k.includes('stream') || k.includes('watch') || k.includes('movie')) && typeof obj[key] === 'string' && obj[key].length > 5) return obj[key];
+                }
+            }
+            for (let key in obj) {
+                let val = String(obj[key]).toLowerCase();
+                if (val.startsWith('http') && !val.includes('.jpg') && !val.includes('.png')) return obj[key];
+            }
+            return null;
+        }
+
+        // === APP UPDATES LOGIC ===
+        function needsUpdate(current, latest) {
+            let v1 = String(current).split('.').map(Number);
+            let v2 = String(latest).split('.').map(Number);
+            for (let i = 0; i < Math.max(v1.length, v2.length); i++) {
+                let p1 = v1[i] || 0; let p2 = v2[i] || 0;
+                if (p1 < p2) return true;
+                if (p1 > p2) return false;
+            }
+            return false;
+        }
+
+        async function checkForUpdates() {
+            try {
+                const docRef = firestore.collection("app_settings").doc("updates");
+                const docSnap = await docRef.get();
+                
+                if (docSnap.exists) {
+                    const data = docSnap.data();
+                    
+                    if (data.active === true && needsUpdate(currentAppVersion, data.latest_version)) {
+                        document.getElementById('app-loader').classList.add('hidden');
+                        document.getElementById('update-overlay').style.display = "flex";
+                        document.getElementById("version-text").innerText = `Version: ${data.latest_version}`;
+                        document.getElementById("update-details-text").innerText = data.details || "Bug fixes and performance improvements.";
+                        downloadLink = data.download_link;
+                        
+                        const btnCancel = document.getElementById("btn-cancel");
+                        const btnUpdate = document.getElementById("btn-update");
+
+                        // --- FORCE UPDATE LOGIC ---
+                        if (data.force_update === true) {
+                            btnCancel.style.display = "none"; // Hide Skip button
+                            btnUpdate.onclick = () => {
+                                if (downloadLink) window.open(downloadLink, "_blank"); 
+                            };
+                        } 
+                        // --- NORMAL UPDATE LOGIC (Can Skip) ---
+                        else {
+                            btnCancel.style.display = "block";
+                            btnCancel.onclick = () => {
+                                document.getElementById('update-overlay').style.display = "none";
+                                document.getElementById('app-loader').classList.remove('hidden');
+                                loadMoviesAndStartApp();
+                            };
+                            btnUpdate.onclick = () => {
+                                if (downloadLink) window.open(downloadLink, "_blank"); 
+                                document.getElementById('update-overlay').style.display = "none";
+                                document.getElementById('app-loader').classList.remove('hidden');
+                                loadMoviesAndStartApp();
+                            };
+                        }
+                        return; 
+                    }
+                }
+                // No update needed
+                loadMoviesAndStartApp();
+            } catch (error) {
+                console.error("Update checking error:", error);
+                loadMoviesAndStartApp(); 
+            }
+        }
+
+
+        // === NAVIGATION ===
+        window.showPage = (pageId) => {
+            const current = document.querySelector('.page.active');
+            if (current && current.id !== 'movie-details-page') lastActivePageId = current.id;
+            
+            document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === pageId));
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.toggle('text-blue-500', btn.dataset.page === pageId);
+                btn.classList.toggle('text-gray-400', btn.dataset.page !== pageId);
+            });
+            window.scrollTo(0, 0);
+        };
+        document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => showPage(btn.dataset.page)));
+
+        // === FETCH AND ORGANIZE DATA ===
+        const loadMoviesAndStartApp = () => {
+            document.getElementById('loader-text').innerText = "Loading Movies..."; // Update text for data phase
+
+            db.ref().on('value', (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    allMovies = {};
+                    allCategories = {};
+
+                    // 1. Extract raw lists from Database
+                    const rawMovies = data.movies || data.Movies || {};
+                    const rawCats = data.categories || data.Categories || {};
+
+                    // 2. Normalize and flatten ALL movies
+                    Object.keys(rawMovies).forEach(k => {
+                        allMovies[k] = rawMovies[k];
+                    });
+
+                    // 3. Extract movies hidden inside Category nodes and fix push IDs
+                    Object.keys(rawCats).forEach(catKey => {
+                        let node = rawCats[catKey];
+                        // Get real name. Avoid long "-OqQEu..." firebase push IDs
+                        let catName = node.name || node.title || node.category || catKey;
+                        if (catName.startsWith('-') && catName.length > 15) catName = "Others";
+
+                        // If movies are nested inside
+                        if (node.movies || node.Movies) {
+                            let nested = node.movies || node.Movies;
+                            Object.keys(nested).forEach(mk => {
+                                allMovies[mk] = nested[mk];
+                                allMovies[mk].category = catName;
+                            });
+                        } else {
+                            // Entire object might be a list of movies directly under the push ID
+                            Object.keys(node).forEach(mk => {
+                                if (mk !== 'name' && mk !== 'title' && typeof node[mk] === 'object') {
+                                    allMovies[mk] = node[mk];
+                                    if (!allMovies[mk].category) allMovies[mk].category = catName;
+                                }
+                            });
+                        }
+                    });
+
+                    // 4. Group into Clean Categories Dictionary
+                    Object.keys(allMovies).forEach(key => {
+                        let m = allMovies[key];
+                        let cName = m.category || m.genre || "Others";
+                        
+                        // Failsafe for rogue Push IDs surviving
+                        if(typeof cName !== 'string' || (cName.startsWith('-') && cName.length > 15)) {
+                            cName = "Others";
+                        }
+
+                        if (!allCategories[cName]) allCategories[cName] = {};
+                        allCategories[cName][key] = m;
+                    });
+
+                    // Start Rendering
+                    renderBanners(data.banners || data.Banners || {});
+                    renderHomePage();
+                    renderCategoriesGrid();
+                    setupSearch();
+                    
+                    document.getElementById('app-loader').classList.add('hidden');
+                    document.getElementById('app-container').classList.remove('hidden');
+                } else {
+                    document.getElementById('app-loader').innerHTML = '<p class="text-red-500 font-bold">Database is empty.</p>';
+                }
+            });
+        };
+
+        // === RENDER CAROUSEL / BANNERS ===
+        const renderBanners = (banners) => {
+            const container = document.getElementById('banner-carousel');
+            const keys = Object.keys(banners);
+            if(keys.length === 0) { container.innerHTML = `<p class="text-gray-400">No Banners Found</p>`; return; }
+
+            if (bannerInterval) clearInterval(bannerInterval);
+            let currentIndex = 0;
+
+            const updateBanner = () => {
+                const currentKey = keys[currentIndex];
+                const banner = banners[currentKey];
+                const imgUrl = findImage(banner);
+                const title = banner.title || banner.name || 'Featured Movie';
+                
+                container.innerHTML = `
+                    <div class="absolute inset-0 w-full h-full animate-fade-in">
+                        <img src="${imgUrl}" class="w-full h-full object-cover" onerror="this.src='${placeholderImg}'">
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent"></div>
+                        <div class="absolute bottom-0 left-0 p-4 w-full">
+                            <h3 class="text-2xl font-bold mb-2 truncate text-white shadow-sm">${title}</h3>
+                            <button onclick="showMovieDetails('${currentKey}')" class="bg-blue-600 hover:bg-blue-500 transition px-5 py-2 rounded-lg font-bold text-sm shadow-lg text-white">
+                                <i class="fas fa-play mr-1"></i> Watch Now
+                            </button>
+                        </div>
+                    </div>
+                `;
+                currentIndex = (currentIndex + 1) % keys.length;
+            };
+
+            updateBanner();
+            bannerInterval = setInterval(updateBanner, 4000);
+        };
+
+        // === HOME PAGE (Now displays in Category Rows) ===
+        const renderHomePage = () => {
+            const container = document.getElementById('movie-carousels-container');
+            container.innerHTML = '';
+            
+            Object.keys(allCategories).forEach(catName => {
+                const movies = allCategories[catName];
+                const movieKeys = Object.keys(movies);
+                if(movieKeys.length === 0) return;
+
+                // Escape single quotes for HTML onclick
+                const safeCatName = catName.replace(/'/g, "\\'"); 
+
+                let html = `
+                    <div class="mb-8">
+                        <div class="flex justify-between items-end mb-4">
+                            <h2 class="text-xl font-bold text-white border-l-4 border-blue-500 pl-2">${catName}</h2>
+                            <button onclick="showCategory('${safeCatName}')" class="text-sm font-bold text-blue-500 hover:text-blue-400 transition">View All <i class="fas fa-chevron-right ml-1 text-xs"></i></button>
+                        </div>
+                        <div class="flex overflow-x-auto gap-4 no-scrollbar pb-4 snap-x">
+                `;
+                
+                // Show up to 10 movies per row
+                movieKeys.slice(0, 10).forEach(key => {
+                    const m = movies[key];
+                    const img = findImage(m);
+                    const title = m.title || m.name || 'Unknown';
+                    html += `
+                        <div class="flex-none w-36 sm:w-44 bg-slate-800 rounded-xl overflow-hidden shadow-lg cursor-pointer hover:ring-2 hover:ring-blue-500 transition snap-start" onclick="showMovieDetails('${key}')">
+                            <img src="${img}" class="w-full h-52 sm:h-64 object-cover" onerror="this.src='${placeholderImg}'">
+                            <div class="p-2">
+                                <p class="text-xs sm:text-sm font-semibold truncate text-center">${title}</p>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `</div></div>`;
+                container.innerHTML += html;
+            });
+            
+            // Fallback if absolutely no categories
+            if(Object.keys(allCategories).length === 0) {
+                container.innerHTML = `<p class="text-gray-400 text-center">No movies available.</p>`;
+            }
+        };
+
+        const createMovieCard = (id, movie) => {
+            const img = findImage(movie);
+            const title = movie.title || movie.name || 'Unknown Title';
+            return `
+                <div class="bg-slate-800 rounded-xl overflow-hidden shadow-lg cursor-pointer hover:ring-2 hover:ring-blue-500 transition" onclick="showMovieDetails('${id}')">
+                    <img src="${img}" class="w-full h-48 sm:h-60 object-cover" onerror="this.src='${placeholderImg}'">
+                    <div class="p-3">
+                        <p class="text-sm font-semibold truncate text-center">${title}</p>
+                    </div>
+                </div>
+            `;
+        };
+
+        // === MOVIE DETAILS ===
+        window.showMovieDetails = (id) => {
+            let movie = allMovies[id];
+            
+            // Lookup inside categories if banner ID
+            if(!movie) {
+                for (let cat in allCategories) {
+                    if (allCategories[cat][id]) { movie = allCategories[cat][id]; break; }
+                }
+            }
+            if(!movie) return;
+
+            const img = findImage(movie);
+            const video = findVideo(movie);
+            const title = movie.title || movie.name || 'Movie Title';
+            const description = movie.description || movie.desc || 'No description available for this movie.';
+
+            const container = document.getElementById('movie-details-content');
+            container.innerHTML = `
+                <div class="relative w-full h-64 md:h-80">
+                    <img src="${img}" class="w-full h-full object-cover" onerror="this.src='${placeholderImg}'">
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/60 to-transparent"></div>
+                    <button onclick="showPage(lastActivePageId)" class="absolute top-4 left-4 bg-slate-800/80 p-2 rounded-full text-white w-10 h-10 flex items-center justify-center backdrop-blur shadow"><i class="fas fa-arrow-left"></i></button>
+                </div>
+                <div class="px-4 -mt-16 relative z-10">
+                    <img src="${img}" class="w-32 h-48 object-cover rounded-xl border-2 border-slate-700 shadow-2xl mb-4" onerror="this.src='${placeholderImg}'">
+                    <h2 class="text-2xl font-bold mb-2">${title}</h2>
+                    <p class="text-gray-400 text-sm mb-6">${description}</p>
+                    
+                    <button onclick="handleWatchNowClick(this, '${video}')" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-bold shadow-lg transition flex items-center justify-center gap-2">
+                        <i class="fas fa-play"></i> Watch Now
+                    </button>
+                </div>
+            `;
+            showPage('movie-details-page');
+        };
+
+        // === VIDEO PLAYER & GOOGLE DRIVE FIX ===
+        window.handleWatchNowClick = (btn, videoUrl) => {
+            if(!videoUrl || videoUrl === 'null' || videoUrl === 'undefined') {
+                alert("Sorry, video source is not available!");
+                return;
+            }
+
+            // Google Drive iframe fix -> Converts `/view` to `/preview` to bypass refusal to connect
+            if(videoUrl.includes("drive.google.com")) {
+                videoUrl = videoUrl.replace(/\/view(\?.*)?$/, '/preview');
+            }
+
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+            btn.classList.add('opacity-75', 'cursor-not-allowed');
+            btn.disabled = true;
+
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                btn.classList.remove('opacity-75', 'cursor-not-allowed');
+                btn.disabled = false;
+                
+                const overlay = document.getElementById('video-player-overlay');
+                const iframe = document.getElementById('video-iframe');
+                
+                iframe.src = videoUrl;
+                overlay.classList.remove('hidden');
+                overlay.classList.add('flex');
+                
+                document.getElementById('external-video-btn').onclick = () => window.open(videoUrl, '_blank');
+            }, 800);
+        };
+
+        window.closeVideoPlayer = () => {
+            document.getElementById('video-iframe').src = "";
+            document.getElementById('video-player-overlay').classList.add('hidden');
+            document.getElementById('video-player-overlay').classList.remove('flex');
+        };
+
+        // === CATEGORIES LIST PAGE ===
+        const renderCategoriesGrid = () => {
+            const grid = document.getElementById('categories-grid');
+            grid.innerHTML = '';
+            Object.keys(allCategories).forEach(cat => {
+                const count = Object.keys(allCategories[cat]).length;
+                const safeCatName = cat.replace(/'/g, "\\'"); 
+                grid.innerHTML += `
+                    <div onclick="showCategory('${safeCatName}')" class="category-grid-item p-4 rounded-xl cursor-pointer hover:bg-slate-700 transition shadow text-center">
+                        <i class="fas fa-folder-open text-3xl text-blue-500 mb-2"></i>
+                        <h3 class="font-bold text-lg truncate">${cat}</h3>
+                        <p class="text-gray-400 text-sm">${count} Movies</p>
+                    </div>
+                `;
+            });
+        };
+
+        window.showCategory = (catName) => {
+            document.getElementById('category-title').innerText = catName;
+            const grid = document.getElementById('category-movies-grid');
+            grid.innerHTML = '';
+            const movies = allCategories[catName] || {};
+            Object.keys(movies).forEach(key => {
+                grid.innerHTML += createMovieCard(key, movies[key]);
+            });
+            showPage('category-movies-page');
+        };
+
+        // === SEARCH LOGIC ===
+        const setupSearch = () => {
+            const input = document.getElementById('search-input');
+            const results = document.getElementById('search-results');
+            
+            input.addEventListener('input', (e) => {
+                const query = e.target.value.toLowerCase();
+                results.innerHTML = '';
+                if(query.length < 1) return;
+                
+                Object.keys(allMovies).forEach(key => {
+                    const title = (allMovies[key].title || allMovies[key].name || '').toLowerCase();
+                    if(title.includes(query)) {
+                        results.innerHTML += createMovieCard(key, allMovies[key]);
+                    }
+                });
+            });
+        };
+
+        // === PROFILE AND AUTHENTICATION ===
+        const authViews = {
+            loggedIn: document.getElementById('logged-in-view'),
+            forms: document.getElementById('auth-forms-view'),
+            loginContainer: document.getElementById('login-container'),
+            signupContainer: document.getElementById('signup-container'),
+            error: document.getElementById('auth-error')
+        };
+        const showError = (msg) => {
+            authViews.error.innerText = msg;
+            authViews.error.classList.remove('hidden');
+            setTimeout(() => authViews.error.classList.add('hidden'), 5000);
+        };
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                authViews.loggedIn.classList.remove('hidden');
+                authViews.forms.classList.add('hidden');
+                document.getElementById('user-email').innerText = user.email;
+            } else {
+                authViews.loggedIn.classList.add('hidden');
+                authViews.forms.classList.remove('hidden');
+            }
+        });
+        document.getElementById('show-signup-btn').onclick = () => {
+            authViews.loginContainer.classList.add('hidden');
+            authViews.signupContainer.classList.remove('hidden');
+        };
+        document.getElementById('show-login-btn').onclick = () => {
+            authViews.signupContainer.classList.add('hidden');
+            authViews.loginContainer.classList.remove('hidden');
+        };
+        document.getElementById('login-form').onsubmit = (e) => {
+            e.preventDefault();
+            auth.signInWithEmailAndPassword(document.getElementById('login-email').value, document.getElementById('login-password').value).catch(err => showError(err.message));
+        };
+        document.getElementById('signup-form').onsubmit = (e) => {
+            e.preventDefault();
+            auth.createUserWithEmailAndPassword(document.getElementById('signup-email').value, document.getElementById('signup-password').value).catch(err => showError(err.message));
+        };
+        document.getElementById('logout-btn').onclick = () => auth.signOut();
+
+        // RUN INIT (Triggers Update Check First)
+        window.onload = checkForUpdates;
+    </script>
+</body>
+</html>
